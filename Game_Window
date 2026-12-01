@@ -1,0 +1,22 @@
+import pygame
+from sys import exit
+
+
+Game_Width= 512
+Game_Length = 512
+
+pygame.init()
+window = pygame.display.set_mode((Game_Width, Game_Length))
+pygame.display.set_caption("Painter's Journey")
+clock = pygame.time.Clock()
+
+while True:
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            exit()
+
+    pygame.display.update()
+    clock.tick(60)
+
+    
