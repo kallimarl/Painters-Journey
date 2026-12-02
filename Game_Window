@@ -1,9 +1,11 @@
 import pygame
 from sys import exit
-
+import os
 
 Game_Width= 512
 Game_Length = 512
+
+background_image = pygame.image.load(os.path.join("images", "background.png"))
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -13,7 +15,8 @@ clock = pygame.time.Clock()
 player = pygame.Rect(150, 150, 50, 50)
 
 def draw():
-    window.fill((20, 18, 167))
+    window.fill((252, 210, 247))
+    window.blit(background_image, (0, 80))
     pygame.draw.rect(window, (2, 239, 238), player)
 
 while True:
