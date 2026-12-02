@@ -5,19 +5,34 @@ import os
 Game_Width= 512
 Game_Length = 512
 
-background_image = pygame.image.load(os.path.join("images", "background.png"))
+Player_X = Game_Width/2
+Player_Y = Game_Length/2
+Player_Width = 42
+Player_Height = 48
+Player_Distance = 3
+
+background_image = pygame.image.load(os.path.join("images", "background-pj.png"))
+player_image_right = pygame.image.load(os.path.join("images", "painter_right.png"))
+player_image_right = pygame.transform.scale(player_image_right, (Player_Width, Player_Height))
+
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
 pygame.display.set_caption("Painter's Journey")
+pygame.display.set_icon(player_image_right)
 clock = pygame.time.Clock()
 
-player = pygame.Rect(150, 150, 50, 50)
+class Player(pygame.Rect):
+    def __init__(self):
+        pygame.Rect.__init__(self, Player_X, Player_Y, Player_Width, Player_Height)
+        self.image = player_image_right
+
+player = Player()
 
 def draw():
     window.fill((252, 210, 247))
     window.blit(background_image, (0, 80))
-    pygame.draw.rect(window, (2, 239, 238), player)
+    window.blit(player.image, player)
 
 while True:
     for event in pygame.event.get():
@@ -26,14 +41,14 @@ while True:
             exit()
 
     keys = pygame.key.get_pressed()
-    if keys[pygame.K_UP] or keys[pygame.K_w]:
-        player.y -= 5
+    if (keys[pygame.K_UP] or keys[pygame.K_w]) and player.y - Player_Distance >= 0:
+        player.y -= Player_Distance
     if keys[pygame.K_DOWN] or keys[pygame.K_s]:
-        player.y += 5
+        player.y += Player_Distance
     if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-        player.x -= 5
+        player.x -= Player_Distance
     if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-        player.x += 5
+        player.x += Player_Distance
     
     draw()
     pygame.display.update()
