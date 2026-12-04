@@ -15,6 +15,8 @@ Player_Height = 68
 Player_Distance = 3
 
 Gravity = 0.5
+Friction = 0.4
+Player_Velocity_X = 5
 Player_Velocity_Y = -10
 Floor_Y = Game_Length * 3/4
 
@@ -40,6 +42,7 @@ class Player(pygame.Rect):
     def __init__(self):
         pygame.Rect.__init__(self, Player_X, Player_Y, Player_Width, Player_Height)
         self.image = player_image_right
+        self.velocity_x = 0
         self.velocity_y = 0
         self.direction = "right"
         self.jumping = False
@@ -63,6 +66,19 @@ class Player(pygame.Rect):
 player = Player()
 
 def move():
+    if player.direction == "left" and player.velocity_x < 0:
+        player.velocity_x += Friction
+    elif player.direction == "right" and player.velocity_x > 0:
+        player.velocity_x -= Friction
+    else:
+        player.velocity_x = 0
+
+    player.x += player.velocity_x
+    if player.x < 0:
+        player.x = 0
+    elif player.x + player.width > Game_Width:
+        player.x = Game_Width - player.width
+
     player.velocity_y += Gravity
     player.y += player.velocity_y
 
@@ -88,10 +104,10 @@ while True:
          player.jumping = True
 
     if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - Player_Distance >= -13:
-        player.x -= Player_Distance
+        player.velocity_x = -Player_Velocity_X
         player.direction = "left"
     if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + Player_Distance + Player_Width <= Game_Width + 14:
-        player.x += Player_Distance
+        player.velocity_x = Player_Velocity_X
         player.direction = "right"
 
     move()
