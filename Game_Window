@@ -7,8 +7,11 @@ Game_Length = 512
 
 Player_X = Game_Width/2
 Player_Y = Game_Length/2
-Player_Width = 42
-Player_Height = 48
+Player_Width = 62
+Player_Jump_Width = 62
+Player_Jump_Height = 70
+Player_Height = 68
+
 Player_Distance = 3
 
 Gravity = 0.5
@@ -18,12 +21,14 @@ Floor_Y = Game_Length * 3/4
 def load_image(image_name, scale=None):
     image = pygame.image.load(os.path.join("images", image_name))
     if scale is not None:
-        image =pygame.transform.scale(image, scale)
-        return image
+        image = pygame.transform.scale(image, scale)
+    return image
 
 background_image = load_image("background-pj.png")
 player_image_right = load_image("painter-right.png", (Player_Width, Player_Height))
 player_image_left = load_image("painter-left.png", (Player_Width, Player_Height))
+player_image_jump_right = load_image("painter-right-jump.png", (Player_Jump_Width, Player_Jump_Height))
+player_image_jump_left = load_image("painter-left-jump.png", (Player_Jump_Width, Player_Jump_Height))
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -40,10 +45,20 @@ class Player(pygame.Rect):
         self.jumping = False
 
     def update_image(self):
-        if self.direction == "right":
-            self.image = player_image_right
-        elif self.direction == "left":
-            self.image = player_image_left
+        if self.jumping:
+            self.width = Player_Jump_Width
+            self.height = Player_Jump_Height
+            if self.direction == "right":
+                self.image = player_image_jump_right
+            elif self.direction == "left":
+                self.image = player_image_jump_left
+        else: 
+            self.width = Player_Width
+            self.height = Player_Height
+            if self.direction == "right":
+                self.image = player_image_right
+            elif self.direction == "left":
+                self.image = player_image_left
 
 player = Player()
 
@@ -74,7 +89,7 @@ while True:
 
     if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - Player_Distance >= -13:
         player.x -= Player_Distance
-        player.directin = "left"
+        player.direction = "left"
     if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + Player_Distance + Player_Width <= Game_Width + 14:
         player.x += Player_Distance
         player.direction = "right"
