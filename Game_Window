@@ -11,10 +11,19 @@ Player_Width = 42
 Player_Height = 48
 Player_Distance = 3
 
-background_image = pygame.image.load(os.path.join("images", "background-pj.png"))
-player_image_right = pygame.image.load(os.path.join("images", "painter_right.png"))
-player_image_right = pygame.transform.scale(player_image_right, (Player_Width, Player_Height))
+Gravity = 0.5
+Player_Velocity_Y = -10
+Floor_Y = Game_Length * 3/4
 
+def load_image(image_name, scale=None):
+    image = pygame.image.load(os.path.join("images", image_name))
+    if scale is not None:
+        image =pygame.transform.scale(image, scale)
+        return image
+
+background_image = load_image("background-pj.png")
+player_image_right = load_image("painter-right.png", (Player_Width, Player_Height))
+player_image_left = load_image("painter-left.png", (Player_Width, Player_Height))
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -26,12 +35,30 @@ class Player(pygame.Rect):
     def __init__(self):
         pygame.Rect.__init__(self, Player_X, Player_Y, Player_Width, Player_Height)
         self.image = player_image_right
+        self.velocity_y = 0
+        self.direction = "right"
+        self.jumping = False
+
+    def update_image(self):
+        if self.direction == "right":
+            self.image = player_image_right
+        elif self.direction == "left":
+            self.image = player_image_left
 
 player = Player()
+
+def move():
+    player.velocity_y += Gravity
+    player.y += player.velocity_y
+
+    if player.y + player.height > Floor_Y:
+        player.y = Floor_Y - player.height
+        player.jumping = False
 
 def draw():
     window.fill((252, 210, 247))
     window.blit(background_image, (0, 80))
+    player.update_image()
     window.blit(player.image, player)
 
 while True:
@@ -41,15 +68,18 @@ while True:
             exit()
 
     keys = pygame.key.get_pressed()
-    if (keys[pygame.K_UP] or keys[pygame.K_w]) and player.y - Player_Distance >= 0:
-        player.y -= Player_Distance
-    if (keys[pygame.K_DOWN] or keys[pygame.K_s]) and player.y + Player_Height + Player_Distance <= Game_Length:
-        player.y += Player_Distance
+    if (keys[pygame.K_UP] or keys[pygame.K_w]) and not player.jumping:
+         player.velocity_y = Player_Velocity_Y
+         player.jumping = True
+
     if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - Player_Distance >= -13:
         player.x -= Player_Distance
+        player.directin = "left"
     if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + Player_Distance + Player_Width <= Game_Width + 14:
         player.x += Player_Distance
-    
+        player.direction = "right"
+
+    move()
     draw()
     pygame.display.update()
     clock.tick(60)
