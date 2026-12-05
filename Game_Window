@@ -29,6 +29,11 @@ Player_Paintball_Velocity_X = 8
 Bot_Width = 41
 Bot_Height = 35
 
+Bullet_Width = 12
+Bullet_Height = 12
+Bullet_Velocity_X = 2
+Bullet_Velocity_Y = 2
+
 def load_image(image_name, scale=None):
     image = pygame.image.load(os.path.join("images", image_name))
     if scale is not None:
@@ -46,9 +51,10 @@ player_image_jump_shoot_left = load_image("painter-left-jump-shoot.png", (Player
 player_image_jump_shoot_right = load_image("painter-right-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
 floor_tile_image = load_image("floor-tile.png", (Tile_Size, Tile_Size))
 bot_image_left = load_image("bot-left.png", (Bot_Width, Bot_Height))
+bot_image_right = load_image("bot-right.png", (Bot_Width, Bot_Height))
 bot_image = load_image("bot-sprite.png", (Bot_Width, Bot_Height))
 paintball_image = load_image("paintball.png", (Player_Paintball_Width, Player_Paintball_Height))
-
+bullet_image = load_image("bot-bullet.png", (Bullet_Width, Bullet_Height))
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -119,6 +125,17 @@ class Player(pygame.Rect):
             pygame.time.set_timer(Shooting_End, 300, 1)
 
 class Bot(pygame.Rect):
+       class Bullet(pygame.Rect):
+           def __init__(self, bot, velocity_y):
+               if bot.direction == "left":
+                   pygame.Rect.__init__(self, bot.x, bot.y + Tile_Size/2, Bullet_Width, Bullet_Height)
+                   self.velocity_x = -Bullet_Velocity_X
+               elif bot.direction == "right":
+                   pygame.Rect.__init__(self, bot.x + Bot_Width, bot.y + Tile_Size/2, Bullet_Width, Bullet_Height)
+                   self.velocity_x = Bullet_Velocity_X
+               self.velocity_y = velocity_y
+               self.image = bullet_image
+               self.used = False
        def __init__(self, x, y):
            pygame.Rect.__init__(self, x, y, Bot_Width, Bot_Height)
            self.image = bot_image_left
@@ -126,6 +143,24 @@ class Bot(pygame.Rect):
            self.direction = "left"
            self.jumping = False
            self.health = 2
+           self.bullets = []
+           self.shooting = False
+           self.last_fired = pygame.time.get_ticks()
+
+       def update_image(self):
+           if self.direction == "right":
+               self.image = bot_image_right
+           elif self.direction == "left":
+               self.image = bot_image_left
+
+       def set_shooting(self):
+            if abs(self.x - player.x) <= Tile_Size*4:
+                now = pygame.time.get_ticks()
+                if now - self.last_fired > 1000:
+                    self.last_fired = now
+                    self.bullets.append(Bot.Bullet(self, -Bullet_Velocity_Y))
+                    self.bullets.append(Bot.Bullet(self, 0))
+                    self.bullets.append(Bot.Bullet(self, Bullet_Velocity_Y))
 
 class Tile(pygame.Rect):
     def __init__(self, x, y, image):
@@ -207,6 +242,11 @@ def move():
     bots = [bot for bot in bots if bot.health > 0]
 
     for bot in bots:
+        if player.x < bot.x:
+            bot.direction = "left"
+        else:
+            bot.direction = "right"
+        
         bot.velocity_y += Gravity
         bot.y += bot.velocity_y
         check_tile_collision_y(bot)
@@ -214,6 +254,17 @@ def move():
         if not player.invincibility and player.colliderect(bot):
             player.health -= 1
             player.set_invincible()
+
+        bot.set_shooting()
+        for bullet in bot.bullets:
+            bullet.x += bullet.velocity_x
+            bullet.y += bullet.velocity_y
+            if not player.invincibility and player.colliderect(bullet):
+                player.health -= 2
+                bullet.used = True
+                player.set_invincible()
+
+            bot.bullets = [bullet for bullet in bot.bullets if not bullet.used and bullet.x + bullet.width > 0 and bullet.x < Game_Width]
 
 
 def draw():
@@ -230,7 +281,11 @@ def draw():
         window.blit(paintball.image, paintball)
 
     for bot in bots:
+        bot.update_image()
         window.blit(bot.image, bot)
+        for bullet in bot.bullets:
+            window.blit(bullet.image, bullet)
+
     pygame.draw.rect(window, "#e37bd3", (Tile_Size, Tile_Size, 10 * player.full_health, 10))
     pygame.draw.rect(window, "#b47be3", (Tile_Size, Tile_Size, 10 * player.health, 10))
 
