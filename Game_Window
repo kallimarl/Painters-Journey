@@ -1,6 +1,7 @@
 import pygame
 from sys import exit
 import os
+import random
 
 Game_Width= 600
 Game_Length = 600
@@ -28,11 +29,20 @@ Player_Paintball_Velocity_X = 8
 
 Bot_Width = 41
 Bot_Height = 35
+Bot_Velocity_y = 2
+Bot_Velocity_x = 4
+
 
 Bullet_Width = 12
 Bullet_Height = 12
 Bullet_Velocity_X = 2
 Bullet_Velocity_Y = 2
+
+Double_Heart_Width = 20
+Double_Heart_Height = 24
+Big_Heart_Width = 28
+Big_Heart_Height = 32
+Powerup_Velocity_Y = -11
 
 def load_image(image_name, scale=None):
     image = pygame.image.load(os.path.join("images", image_name))
@@ -55,6 +65,9 @@ bot_image_right = load_image("bot-right.png", (Bot_Width, Bot_Height))
 bot_image = load_image("bot-sprite.png", (Bot_Width, Bot_Height))
 paintball_image = load_image("paintball.png", (Player_Paintball_Width, Player_Paintball_Height))
 bullet_image = load_image("bot-bullet.png", (Bullet_Width, Bullet_Height))
+double_heart_image = load_image ("double-heart.png", (Double_Heart_Width, Double_Heart_Height))
+big_heart_image = load_image ("big-heart.png", (Big_Heart_Width, Big_Heart_Height))
+bot_spike_image = load_image("bot-spike.png", (Tile_Size, Tile_Size))
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -146,28 +159,92 @@ class Bot(pygame.Rect):
            self.bullets = []
            self.shooting = False
            self.last_fired = pygame.time.get_ticks()
+           self.protected = False
 
        def update_image(self):
            if self.direction == "right":
-               self.image = bot_image_right
+               if self.protected:
+                    self.image = bot_image
+               else:
+                self.image = bot_image_right
            elif self.direction == "left":
-               self.image = bot_image_left
+               if self.protected:
+                    self.image = bot_image
+               else:
+                self.image = bot_image_left
+           
 
        def set_shooting(self):
             if abs(self.x - player.x) <= Tile_Size*4:
+                self.protected = False
+                
                 now = pygame.time.get_ticks()
                 if now - self.last_fired > 1000:
                     self.last_fired = now
-                    self.bullets.append(Bot.Bullet(self, -Bullet_Velocity_Y))
                     self.bullets.append(Bot.Bullet(self, 0))
-                    self.bullets.append(Bot.Bullet(self, Bullet_Velocity_Y))
+            else:
+                self.protected = True
+class Mobile(pygame.Rect):
+       class Bullet(pygame.Rect):
+           def __init__(self, bot, velocity_y):
+               if bot.direction == "left":
+                   pygame.Rect.__init__(self, bot.x, bot.y + Tile_Size/2, Bullet_Width, Bullet_Height)
+                   self.velocity_x = -Bullet_Velocity_X
+               elif bot.direction == "right":
+                   pygame.Rect.__init__(self, bot.x + Bot_Width, bot.y + Tile_Size/2, Bullet_Width, Bullet_Height)
+                   self.velocity_x = Bullet_Velocity_X
+               self.velocity_y = velocity_y
+               self.image = bullet_image
+               self.used = False
+       def __init__(self, x, y):
+           pygame.Rect.__init__(self, x, y, Bot_Width, Bot_Height)
+           self.image = bot_image_right
+           self.velocity_x = Bot_Velocity_x
+           self.velocity_y = Bot_Velocity_y
+           self.start_x = x
+           self.start_y = y
+           self.max_range_x = Tile_Size * 4
+           self.max_range_y = Tile_Size
+           self.direction = "right"
+           self.jumping = False
+           self.health = 3
+           self.bullets = []
+           self.shooting = False
+           self.last_fired = pygame.time.get_ticks()
+
+       def update_image(self):
+                   if self.direction == "right":
+                       self.image = bot_image_right
+                   elif self.direction == "left":
+                        self.image = bot_image_left
+
+       def set_shooting(self):
+            if abs(self.x - player.x) <= Tile_Size*4:
+                self.protected = False
+                
+                now = pygame.time.get_ticks()
+                if now - self.last_fired > 1000:
+                    self.last_fired = now
+                    self.bullets.append(Bot.Bullet(self, 0))
+            else:
+                self.protected = True
 
 class Tile(pygame.Rect):
     def __init__(self, x, y, image):
         pygame.Rect.__init__(self, x, y, Tile_Size, Tile_Size)
         self.image = image
 
+class Powerup(pygame.Rect):
+    def __init__(self, x, y, image):
+        pygame.Rect.__init__(self, x, y, image.get_width(), image.get_height())
+        self.image = image
+        self.velocity_y = Powerup_Velocity_Y
+        self.jumping = False
+        self.used = False
+
 def create_map():
+    mobiles.append(Mobile(Tile_Size*5, Tile_Size*5))
+
     for i in range(4):
         tile = Tile(player.x + i*Tile_Size, player.y + Tile_Size*2, floor_tile_image)
         tiles.append(tile)
@@ -183,6 +260,10 @@ def create_map():
     for i in range(5):
         bot = Bot(player.x + Tile_Size*(3+i*1.5), Tile_Size*6)
         bots.append(bot)
+
+    for i in range(3):
+        spike = Tile(i*Tile_Size*4, player.y + Tile_Size*4, bot_spike_image)
+        spikes.append(spike)
 
 def check_tile_collision(character):
     for tile in tiles:
@@ -210,7 +291,10 @@ def check_tile_collision_y(character):
         character.velocity_y = 0
 
 def move():
+    global powerups
     global bots
+    global mobiles
+    
     if player.direction == "left" and player.velocity_x < 0:
         player.velocity_x += Friction
     elif player.direction == "right" and player.velocity_x > 0:
@@ -235,12 +319,23 @@ def move():
         paintball.x += paintball.velocity_x
         for bot in bots:
             if bot.health > 0 and not paintball.used and paintball.colliderect(bot):
-                bot.health -= 1
                 paintball.used = True
+                if not bot.protected:
+                 bot.health -= 1
+                 if bot.health <= 0:
+                     drop_powerup(bot)
+        for mobile in mobiles:
+            if mobile.health > 0 and not paintball.used and paintball.colliderect(mobile):
+                paintball.used = True
+                mobile.health -= 1
+
+            if mobile.health <= 0:
+                drop_powerup(mobile)
+    
 
     player.paintballs = [paintball for paintball in player.paintballs if not paintball.used and paintball.x + paintball.width > 0 and paintball.x < Game_Width]
     bots = [bot for bot in bots if bot.health > 0]
-
+    mobiles = [mobile for mobile in mobiles if mobile.health > 0]
     for bot in bots:
         if player.x < bot.x:
             bot.direction = "left"
@@ -265,7 +360,47 @@ def move():
                 player.set_invincible()
 
             bot.bullets = [bullet for bullet in bot.bullets if not bullet.used and bullet.x + bullet.width > 0 and bullet.x < Game_Width]
+    for spike in spikes:
+        if player.colliderect(spike):
+            player.health = 0
 
+    for mobile in mobiles:
+        if abs(mobile.x + mobile.velocity_x - mobile.start_x) >= mobile.max_range_x:
+            mobile.velocity_x *= -1
+            if mobile.velocity_x < 0:
+                mobile.direction = "left"
+            elif mobile.velocity_x > 0:
+                mobile.direction = "right"
+        else:
+            mobile.x += mobile.velocity_x
+
+        if abs(mobile.y + mobile.velocity_y - mobile.start_y) >= mobile.max_range_y:
+            mobile.velocity_y *= -1
+        else:
+            mobile.y += mobile.velocity_y
+        if not player.invincibility and player.colliderect(mobile):
+            player.health -= 1
+            player.set_invincible()
+
+    for powerup in powerups:
+        powerup.velocity_y += Gravity
+        powerup.y += powerup.velocity_y
+        check_tile_collision_y(powerup)
+        if player.colliderect(powerup):
+            powerup.used = True
+            if powerup.image == double_heart_image:
+                player.health = min(player.health + 2, player.full_health)
+            elif powerup.image == big_heart_image:
+                player.health = min(player.health + 8, player.full_health)
+   
+    powerups = [powerup for powerup in powerups if not powerup.used]
+
+def drop_powerup(character):
+    random_number = random.randint(1, 100)
+    if 0 < random_number <= 15:
+        powerups.append(Powerup(character.x, character.y, big_heart_image))
+    elif 20 < random_number <= 60:
+        powerups.append(Powerup(character.x, character.y, double_heart_image))
 
 def draw():
     window.fill((252, 210, 247))
@@ -273,6 +408,8 @@ def draw():
 
     for tile in tiles:
         window.blit(tile.image, tile)
+    for spike in spikes:
+        window.blit(bot_spike_image, spike)
 
     player.update_image()
     window.blit(player.image, player)
@@ -285,6 +422,12 @@ def draw():
         window.blit(bot.image, bot)
         for bullet in bot.bullets:
             window.blit(bullet.image, bullet)
+    for mobile in mobiles:
+        mobile.update_image()
+        window.blit(mobile.image, mobile)
+
+    for powerup in powerups:
+        window.blit(powerup.image, powerup)
 
     pygame.draw.rect(window, "#e37bd3", (Tile_Size, Tile_Size, 10 * player.full_health, 10))
     pygame.draw.rect(window, "#b47be3", (Tile_Size, Tile_Size, 10 * player.health, 10))
@@ -293,6 +436,9 @@ player = Player()
 #bot = Bot(player.x + Tile_Size*3, Tile_Size*6)
 bots = []
 tiles = []
+powerups = []
+spikes = []
+mobiles = []
 create_map()
 
 while True:
