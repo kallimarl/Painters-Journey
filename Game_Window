@@ -11,6 +11,8 @@ Player_Y = Game_Length/2
 Player_Width = 62
 Player_Jump_Width = 62
 Player_Jump_Height = 70
+Player_Shoot_Width = 62
+Player_Jump_Shoot_Width = 58
 Player_Height = 60
 
 Player_Distance = 3
@@ -20,8 +22,12 @@ Friction = 0.4
 Player_Velocity_X = 5
 Player_Velocity_Y = -11
 
-Bot_Width = 36
-Bot_Height = 30
+Player_Paintball_Width = 16
+Player_Paintball_Height = 12
+Player_Paintball_Velocity_X = 8
+
+Bot_Width = 41
+Bot_Height = 35
 
 def load_image(image_name, scale=None):
     image = pygame.image.load(os.path.join("images", image_name))
@@ -34,9 +40,15 @@ player_image_right = load_image("painter-right.png", (Player_Width, Player_Heigh
 player_image_left = load_image("painter-left.png", (Player_Width, Player_Height))
 player_image_jump_right = load_image("painter-right-jump.png", (Player_Jump_Width, Player_Jump_Height))
 player_image_jump_left = load_image("painter-left-jump.png", (Player_Jump_Width, Player_Jump_Height))
+player_image_shoot_right = load_image("painter-right-shoot.png", (Player_Shoot_Width, Player_Height))
+player_image_shoot_left = load_image("painter-left-shoot.png", (Player_Shoot_Width, Player_Height))
+player_image_jump_shoot_left = load_image("painter-left-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
+player_image_jump_shoot_right = load_image("painter-right-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
 floor_tile_image = load_image("floor-tile.png", (Tile_Size, Tile_Size))
 bot_image_left = load_image("bot-left.png", (Bot_Width, Bot_Height))
 bot_image = load_image("bot-sprite.png", (Bot_Width, Bot_Height))
+paintball_image = load_image("paintball.png", (Player_Paintball_Width, Player_Paintball_Height))
+
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -44,7 +56,23 @@ pygame.display.set_caption("Painter's Journey")
 pygame.display.set_icon(player_image_right)
 clock = pygame.time.Clock()
 
+Invincible_End = pygame.USEREVENT + 0
+Shooting_End = pygame.USEREVENT + 1
+
 class Player(pygame.Rect):
+    class Paintball(pygame.Rect):
+        def __init__(self):
+            if player.direction == "left":
+                pygame.Rect.__init__(self, player.x, player.y + Tile_Size/2, Player_Paintball_Width, Player_Paintball_Height)
+                self.velocity_x = -Player_Paintball_Velocity_X
+                self.image = paintball_image
+
+            elif player.direction == "right":
+                pygame.Rect.__init__(self, player.x + player.width, player.y + Tile_Size/2, Player_Paintball_Width, Player_Paintball_Height)
+                self.velocity_x = Player_Paintball_Velocity_X
+                self.image = paintball_image
+            self.used = False
+
     def __init__(self):
         pygame.Rect.__init__(self, Player_X, Player_Y, Player_Width, Player_Height)
         self.image = player_image_right
@@ -52,9 +80,24 @@ class Player(pygame.Rect):
         self.velocity_y = 0
         self.direction = "right"
         self.jumping = False
+        self.invincibility = False
+        self.full_health = 30
+        self.health = self.full_health
+        self.shooting = False
+        self.paintballs = []
 
     def update_image(self):
-        if self.jumping:
+        if self.shooting and self.jumping:
+            if self.direction == "right":
+                self.image = player_image_jump_shoot_right
+            elif self.direction == "left":
+                self.image = player_image_jump_shoot_left
+        elif self.shooting:
+            if self.direction == "right":
+                self.image = player_image_shoot_right
+            elif self.direction == "left":
+                self.image = player_image_shoot_left        
+        elif self.jumping:
             if self.direction == "right":
                 self.image = player_image_jump_right
             elif self.direction == "left":
@@ -65,6 +108,16 @@ class Player(pygame.Rect):
             elif self.direction == "left":
                 self.image = player_image_left
 
+    def set_invincible(self, milliseconds=750):
+        self.invincibility = True
+        pygame.time.set_timer(Invincible_End, milliseconds, 1)
+   
+    def set_shooting(self):
+        if not self.shooting:
+            self.shooting = True
+            self.paintballs.append(Player.Paintball())
+            pygame.time.set_timer(Shooting_End, 300, 1)
+
 class Bot(pygame.Rect):
        def __init__(self, x, y):
            pygame.Rect.__init__(self, x, y, Bot_Width, Bot_Height)
@@ -72,6 +125,8 @@ class Bot(pygame.Rect):
            self.velocity_y = 0
            self.direction = "left"
            self.jumping = False
+           self.health = 2
+
 class Tile(pygame.Rect):
     def __init__(self, x, y, image):
         pygame.Rect.__init__(self, x, y, Tile_Size, Tile_Size)
@@ -120,6 +175,7 @@ def check_tile_collision_y(character):
         character.velocity_y = 0
 
 def move():
+    global bots
     if player.direction == "left" and player.velocity_x < 0:
         player.velocity_x += Friction
     elif player.direction == "right" and player.velocity_x > 0:
@@ -140,13 +196,24 @@ def move():
 
     check_tile_collision_y(player)
 
+    for paintball in player.paintballs:
+        paintball.x += paintball.velocity_x
+        for bot in bots:
+            if bot.health > 0 and not paintball.used and paintball.colliderect(bot):
+                bot.health -= 1
+                paintball.used = True
+
+    player.paintballs = [paintball for paintball in player.paintballs if not paintball.used and paintball.x + paintball.width > 0 and paintball.x < Game_Width]
+    bots = [bot for bot in bots if bot.health > 0]
+
     for bot in bots:
         bot.velocity_y += Gravity
         bot.y += bot.velocity_y
         check_tile_collision_y(bot)
 
-        if player.colliderect(bot):
-            print("COLLISION")
+        if not player.invincibility and player.colliderect(bot):
+            player.health -= 1
+            player.set_invincible()
 
 
 def draw():
@@ -155,10 +222,17 @@ def draw():
 
     for tile in tiles:
         window.blit(tile.image, tile)
+
     player.update_image()
     window.blit(player.image, player)
+
+    for paintball in player.paintballs:
+        window.blit(paintball.image, paintball)
+
     for bot in bots:
         window.blit(bot.image, bot)
+    pygame.draw.rect(window, "#e37bd3", (Tile_Size, Tile_Size, 10 * player.full_health, 10))
+    pygame.draw.rect(window, "#b47be3", (Tile_Size, Tile_Size, 10 * player.health, 10))
 
 player = Player()
 #bot = Bot(player.x + Tile_Size*3, Tile_Size*6)
@@ -172,6 +246,11 @@ while True:
             pygame.quit()
             exit()
 
+        if event.type == Invincible_End:
+            player.invincibility = False
+        elif event.type == Shooting_End:
+            player.shooting = False
+
     keys = pygame.key.get_pressed()
     if (keys[pygame.K_UP] or keys[pygame.K_w]) and not player.jumping:
          player.velocity_y = Player_Velocity_Y
@@ -183,6 +262,10 @@ while True:
     if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + Player_Distance + Player_Width <= Game_Width + 14:
         player.velocity_x = Player_Velocity_X
         player.direction = "right"
+
+    if (keys[pygame.K_SPACE] or keys[pygame.K_RETURN]):
+        player.set_shooting()
+
 
     move()
     draw()
