@@ -2,23 +2,26 @@ import pygame
 from sys import exit
 import os
 
-Game_Width= 512
-Game_Length = 512
+Game_Width= 600
+Game_Length = 600
+Tile_Size = 32
 
 Player_X = Game_Width/2
 Player_Y = Game_Length/2
 Player_Width = 62
 Player_Jump_Width = 62
 Player_Jump_Height = 70
-Player_Height = 68
+Player_Height = 60
 
 Player_Distance = 3
 
 Gravity = 0.5
 Friction = 0.4
 Player_Velocity_X = 5
-Player_Velocity_Y = -10
-Floor_Y = Game_Length * 3/4
+Player_Velocity_Y = -11
+
+Bot_Width = 36
+Bot_Height = 30
 
 def load_image(image_name, scale=None):
     image = pygame.image.load(os.path.join("images", image_name))
@@ -31,6 +34,9 @@ player_image_right = load_image("painter-right.png", (Player_Width, Player_Heigh
 player_image_left = load_image("painter-left.png", (Player_Width, Player_Height))
 player_image_jump_right = load_image("painter-right-jump.png", (Player_Jump_Width, Player_Jump_Height))
 player_image_jump_left = load_image("painter-left-jump.png", (Player_Jump_Width, Player_Jump_Height))
+floor_tile_image = load_image("floor-tile.png", (Tile_Size, Tile_Size))
+bot_image_left = load_image("bot-left.png", (Bot_Width, Bot_Height))
+bot_image = load_image("bot-sprite.png", (Bot_Width, Bot_Height))
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -49,21 +55,69 @@ class Player(pygame.Rect):
 
     def update_image(self):
         if self.jumping:
-            self.width = Player_Jump_Width
-            self.height = Player_Jump_Height
             if self.direction == "right":
                 self.image = player_image_jump_right
             elif self.direction == "left":
                 self.image = player_image_jump_left
         else: 
-            self.width = Player_Width
-            self.height = Player_Height
             if self.direction == "right":
                 self.image = player_image_right
             elif self.direction == "left":
                 self.image = player_image_left
 
-player = Player()
+class Bot(pygame.Rect):
+       def __init__(self, x, y):
+           pygame.Rect.__init__(self, x, y, Bot_Width, Bot_Height)
+           self.image = bot_image_left
+           self.velocity_y = 0
+           self.direction = "left"
+           self.jumping = False
+class Tile(pygame.Rect):
+    def __init__(self, x, y, image):
+        pygame.Rect.__init__(self, x, y, Tile_Size, Tile_Size)
+        self.image = image
+
+def create_map():
+    for i in range(4):
+        tile = Tile(player.x + i*Tile_Size, player.y + Tile_Size*2, floor_tile_image)
+        tiles.append(tile)
+
+    for i in range(16):
+        tile = Tile(i*Tile_Size, player.y + Tile_Size*5, floor_tile_image)
+        tiles.append(tile)
+
+    for i in range(3):
+        tile = Tile(Tile_Size*3, (i +10)*Tile_Size, floor_tile_image)
+        tiles.append(tile)
+
+    for i in range(5):
+        bot = Bot(player.x + Tile_Size*(3+i*1.5), Tile_Size*6)
+        bots.append(bot)
+
+def check_tile_collision(character):
+    for tile in tiles:
+        if character.colliderect(tile):
+            return tile
+    return None
+
+def check_tile_collision_x(character):
+    tile = check_tile_collision(character)
+    if tile is not None:
+        if character.velocity_x < 0:
+            character.x = tile.x + tile.height
+        elif character.velocity_x > 0:
+            character.x = tile.x - character.width
+        character.velocity_x = 0
+
+def check_tile_collision_y(character):
+    tile = check_tile_collision(character)
+    if tile is not None:
+        if character.velocity_y < 0:
+            character.y = tile.y + tile.height
+        elif character.velocity_y > 0:
+            character.y = tile.y - character.height
+            character.jumping = False
+        character.velocity_y = 0
 
 def move():
     if player.direction == "left" and player.velocity_x < 0:
@@ -79,18 +133,38 @@ def move():
     elif player.x + player.width > Game_Width:
         player.x = Game_Width - player.width
 
+    check_tile_collision_x(player)
+
     player.velocity_y += Gravity
     player.y += player.velocity_y
 
-    if player.y + player.height > Floor_Y:
-        player.y = Floor_Y - player.height
-        player.jumping = False
+    check_tile_collision_y(player)
+
+    for bot in bots:
+        bot.velocity_y += Gravity
+        bot.y += bot.velocity_y
+        check_tile_collision_y(bot)
+
+        if player.colliderect(bot):
+            print("COLLISION")
+
 
 def draw():
     window.fill((252, 210, 247))
     window.blit(background_image, (0, 80))
+
+    for tile in tiles:
+        window.blit(tile.image, tile)
     player.update_image()
     window.blit(player.image, player)
+    for bot in bots:
+        window.blit(bot.image, bot)
+
+player = Player()
+#bot = Bot(player.x + Tile_Size*3, Tile_Size*6)
+bots = []
+tiles = []
+create_map()
 
 while True:
     for event in pygame.event.get():
