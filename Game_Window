@@ -249,11 +249,11 @@ def create_map():
         tile = Tile(player.x + i*Tile_Size, player.y + Tile_Size*2, floor_tile_image)
         tiles.append(tile)
 
-    for i in range(16):
+    for i in range(50):
         tile = Tile(i*Tile_Size, player.y + Tile_Size*5, floor_tile_image)
         tiles.append(tile)
 
-    for i in range(3):
+    for i in range(5):
         tile = Tile(Tile_Size*3, (i +10)*Tile_Size, floor_tile_image)
         tiles.append(tile)
 
@@ -290,24 +290,37 @@ def check_tile_collision_y(character):
             character.jumping = False
         character.velocity_y = 0
 
+def move_player_x(velocity_x):
+    move_map_x(velocity_x)
+    tile = check_tile_collision(player)
+    if tile is not None:
+        move_map_x(-velocity_x)
+
+def move_map_x(velocity_x):
+    for tile in tiles:
+        tile.x += velocity_x
+
+    for bot in bots:
+        bot.x += velocity_x
+        for bullet in bot.bullets:
+            bullet.x += velocity_x
+    for powerup in powerups:
+        powerup.x += velocity_x
+    
+    for spike in spikes:
+        spike.x += velocity_x
+
+    for mobile in mobiles:
+        mobile.start_x += velocity_x
+        mobile.x += velocity_x
+        
+
 def move():
     global powerups
     global bots
     global mobiles
     
-    if player.direction == "left" and player.velocity_x < 0:
-        player.velocity_x += Friction
-    elif player.direction == "right" and player.velocity_x > 0:
-        player.velocity_x -= Friction
-    else:
-        player.velocity_x = 0
-
-    player.x += player.velocity_x
-    if player.x < 0:
-        player.x = 0
-    elif player.x + player.width > Game_Width:
-        player.x = Game_Width - player.width
-
+    
     check_tile_collision_x(player)
 
     player.velocity_y += Gravity
@@ -458,11 +471,11 @@ while True:
          player.jumping = True
 
     if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - Player_Distance >= -13:
-        player.velocity_x = -Player_Velocity_X
+        move_player_x(Player_Velocity_X)
         player.direction = "left"
     if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + Player_Distance + Player_Width <= Game_Width + 14:
-        player.velocity_x = Player_Velocity_X
         player.direction = "right"
+        move_player_x(-Player_Velocity_X)
 
     if (keys[pygame.K_SPACE] or keys[pygame.K_RETURN]):
         player.set_shooting()
