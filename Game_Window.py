@@ -80,6 +80,9 @@ window = pygame.display.set_mode((Game_Width, Game_Length))
 pygame.display.set_caption("Painter's Journey")
 pygame.display.set_icon(player_image_right)
 clock = pygame.time.Clock()
+pygame.font.init()
+game_font = pygame.font.SysFont("Aerial", 40)
+end_game = False
 
 Invincible_End = pygame.USEREVENT + 0
 Shooting_End = pygame.USEREVENT + 1
@@ -110,6 +113,7 @@ class Player(pygame.Rect):
         self.health = self.full_health
         self.shooting = False
         self.paintballs = []
+        self.kills = 0
 
     def update_image(self):
         if self.shooting and self.jumping:
@@ -263,7 +267,8 @@ def create_map():
             elif map_code == 3:
                 background_tiles.append(Tile(x, y, grass_tile_image))
             elif map_code == 4:
-                tiles.append(Tile(x, y, bot_spike_image))
+                spikes.append(Tile(x, y, bot_spike_image))
+
             elif map_code == 5:
                 bots.append(Bot(x, y,))
             elif map_code == 6:
@@ -311,6 +316,8 @@ def move_map_x(velocity_x):
         bot.x += velocity_x
         for bullet in bot.bullets:
             bullet.x += velocity_x
+    for bullet in bot_bullets:
+                bullet.x += velocity_x
     for powerup in powerups:
         powerup.x += velocity_x
     
@@ -326,7 +333,8 @@ def move():
     global powerups
     global bots
     global mobiles
-    
+    global bot_bullets
+    global end_game
     
     check_tile_collision_x(player)
 
@@ -334,6 +342,9 @@ def move():
     player.y += player.velocity_y
 
     check_tile_collision_y(player)
+    for spike in spikes:
+        if player.colliderect(spike):
+            player.health = 0
 
     for paintball in player.paintballs:
         paintball.x += paintball.velocity_x
@@ -344,6 +355,8 @@ def move():
                  bot.health -= 1
                  if bot.health <= 0:
                      drop_powerup(bot)
+                     bot_bullets += bot.bullets
+                     player.kills += 1
         for mobile in mobiles:
             if mobile.health > 0 and not paintball.used and paintball.colliderect(mobile):
                 paintball.used = True
@@ -351,6 +364,7 @@ def move():
 
             if mobile.health <= 0:
                 drop_powerup(mobile)
+                player.kills += 1
     
 
     player.paintballs = [paintball for paintball in player.paintballs if not paintball.used and paintball.x + paintball.width > 0 and paintball.x < Game_Width]
@@ -372,14 +386,24 @@ def move():
 
         bot.set_shooting()
         for bullet in bot.bullets:
-            bullet.x += bullet.velocity_x
-            bullet.y += bullet.velocity_y
-            if not player.invincibility and player.colliderect(bullet):
-                player.health -= 2
-                bullet.used = True
-                player.set_invincible()
+                bullet.x += bullet.velocity_x
+                bullet.y += bullet.velocity_y
+                if not player.invincibility and player.colliderect(bullet):
+                    player.health -= 2
+                    bullet.used = True
+                    player.set_invincible()
+        
+                bot.bullets = [bullet for bullet in bot.bullets if not bullet.used and bullet.x + bullet.width > 0 and bullet.x < Game_Width]
+         
+    for bullet in bot_bullets:
+        bullet.x += bullet.velocity_x
+        bullet.y += bullet.velocity_y
+        if not player.invincibility and player.colliderect(bullet):
+            player.health -= 2
+            bullet.used = True
+            player.set_invincible()
 
-            bot.bullets = [bullet for bullet in bot.bullets if not bullet.used and bullet.x + bullet.width > 0 and bullet.x < Game_Width]
+    bot_bullets = [bullet for bullet in bot_bullets if not bullet.used and bullet.x + bullet.width > 0 and bullet.x < Game_Width]
     for spike in spikes:
         if player.colliderect(spike):
             player.health = 0
@@ -414,7 +438,11 @@ def move():
                 player.health = min(player.health + 8, player.full_health)
    
     powerups = [powerup for powerup in powerups if not powerup.used]
-
+    
+    if player.health <= 0 or player.y > Game_Length:
+        end_game = True
+    
+    
 def drop_powerup(character):
     random_number = random.randint(1, 100)
     if 0 < random_number <= 15:
@@ -422,8 +450,33 @@ def drop_powerup(character):
     elif 20 < random_number <= 60:
         powerups.append(Powerup(character.x, character.y, double_heart_image))
 
+def reset():
+    global player
+    global bots
+    global bot_bullets
+    global tiles
+    global background_tiles
+    global powerups
+    global spikes
+    global mobiles
+    global mobile_bullets
+    global end_game
+
+    player = Player()
+    #bot = Bot(player.x + Tile_Size*3, Tile_Size*6)
+    bots = []
+    bot_bullets = []
+    tiles = []
+    background_tiles = []
+    powerups = []
+    spikes = []
+    mobiles = []
+    mobile_bullets = []
+    create_map()
+    end_game = False
+
 def draw():
-    window.fill((252, 210, 247))
+    window.fill("#4d8ebf")
     window.blit(background_image, (0, 80))
 
     for tile in tiles:
@@ -442,6 +495,8 @@ def draw():
         window.blit(bot.image, bot)
         for bullet in bot.bullets:
             window.blit(bullet.image, bullet)
+    for bullet in bot_bullets:
+        window.blit(bullet.image, bullet)
     for mobile in mobiles:
         mobile.update_image()
         window.blit(mobile.image, mobile)
@@ -455,14 +510,26 @@ def draw():
     pygame.draw.rect(window, "#e37bd3", (Tile_Size, Tile_Size, 10 * player.full_health, 10))
     pygame.draw.rect(window, "#b47be3", (Tile_Size, Tile_Size, 10 * player.health, 10))
 
+    text_kills = str(player.kills)
+    text_surface = game_font.render(text_kills, True, "white")
+    window.blit(text_surface, (Tile_Size, Tile_Size*1.5))
+
+    if end_game:
+        text_surface = game_font.render("Uh Oh:", True, "white")
+        window.blit(text_surface, (Game_Width/2.3, Game_Length/2.5))
+        text_surface = game_font.render("Press [r] to restart", True, "white")
+        window.blit(text_surface, (Game_Width/3.2, Game_Length/2.2))
+
 player = Player()
 #bot = Bot(player.x + Tile_Size*3, Tile_Size*6)
 bots = []
+bot_bullets = []
 tiles = []
 background_tiles = []
 powerups = []
 spikes = []
 mobiles = []
+mobile_bullets = []
 create_map()
 
 while True:
@@ -491,10 +558,13 @@ while True:
     if (keys[pygame.K_SPACE] or keys[pygame.K_RETURN]):
         player.set_shooting()
 
+    if(keys[pygame.K_r]) and end_game:
+        reset()
 
-    move()
-    draw()
-    pygame.display.update()
-    clock.tick(60)
+    if not end_game:
+        move()
+        draw()
+        pygame.display.update()
+        clock.tick(60)
 
     
