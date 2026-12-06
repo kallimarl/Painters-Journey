@@ -3,9 +3,12 @@ from sys import exit
 import os
 import random
 
-Game_Width= 600
-Game_Length = 600
 Tile_Size = 32
+Row_Count = 19
+Column_Count = 19
+Game_Width= Tile_Size * Column_Count
+Game_Length = Tile_Size * Row_Count
+Game_Map = map.Game_Map1
 
 Player_X = Game_Width/2
 Player_Y = Game_Length/2
@@ -59,6 +62,7 @@ player_image_shoot_right = load_image("painter-right-shoot.png", (Player_Shoot_W
 player_image_shoot_left = load_image("painter-left-shoot.png", (Player_Shoot_Width, Player_Height))
 player_image_jump_shoot_left = load_image("painter-left-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
 player_image_jump_shoot_right = load_image("painter-right-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
+ground_tile_image = load_image("ground-tile.png", (Tile_Size, Tile_Size))
 floor_tile_image = load_image("floor-tile.png", (Tile_Size, Tile_Size))
 bot_image_left = load_image("bot-left.png", (Bot_Width, Bot_Height))
 bot_image_right = load_image("bot-right.png", (Bot_Width, Bot_Height))
@@ -243,27 +247,9 @@ class Powerup(pygame.Rect):
         self.used = False
 
 def create_map():
-    mobiles.append(Mobile(Tile_Size*5, Tile_Size*5))
-
-    for i in range(4):
-        tile = Tile(player.x + i*Tile_Size, player.y + Tile_Size*2, floor_tile_image)
-        tiles.append(tile)
-
-    for i in range(50):
-        tile = Tile(i*Tile_Size, player.y + Tile_Size*5, floor_tile_image)
-        tiles.append(tile)
-
-    for i in range(5):
-        tile = Tile(Tile_Size*3, (i +10)*Tile_Size, floor_tile_image)
-        tiles.append(tile)
-
-    for i in range(5):
-        bot = Bot(player.x + Tile_Size*(3+i*1.5), Tile_Size*6)
-        bots.append(bot)
-
-    for i in range(3):
-        spike = Tile(i*Tile_Size*4, player.y + Tile_Size*4, bot_spike_image)
-        spikes.append(spike)
+    for row in range(len(Map)):
+        for column in range(len(Map[row])):
+            map_code = Map
 
 def check_tile_collision(character):
     for tile in tiles:
@@ -299,6 +285,9 @@ def move_player_x(velocity_x):
 def move_map_x(velocity_x):
     for tile in tiles:
         tile.x += velocity_x
+
+    for background_tile in background_tiles:
+        background_tile.x += velocity_x
 
     for bot in bots:
         bot.x += velocity_x
@@ -442,6 +431,9 @@ def draw():
     for powerup in powerups:
         window.blit(powerup.image, powerup)
 
+    for background_tile in background_tiles:
+        window.blit(background_tile.image, background_tile)
+
     pygame.draw.rect(window, "#e37bd3", (Tile_Size, Tile_Size, 10 * player.full_health, 10))
     pygame.draw.rect(window, "#b47be3", (Tile_Size, Tile_Size, 10 * player.health, 10))
 
@@ -449,6 +441,7 @@ player = Player()
 #bot = Bot(player.x + Tile_Size*3, Tile_Size*6)
 bots = []
 tiles = []
+background_tiles = []
 powerups = []
 spikes = []
 mobiles = []
