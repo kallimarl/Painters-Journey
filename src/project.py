@@ -1,8 +1,7 @@
 import pygame
-from sys import exit
 import os
 import random
-import Map_File
+import Map_File as Map_File
 
 Tile_Size = 32
 Row_Count = 19
