@@ -19,6 +19,8 @@ Player_Jump_Height = 70
 Player_Shoot_Width = 62
 Player_Jump_Shoot_Width = 58
 Player_Height = 60
+Player_Walk_Width = 48
+Player_Walk_Shoot_Width = 70
 
 Player_Distance = 3
 
@@ -57,23 +59,35 @@ def load_image(image_name, scale=None):
 background_image = load_image("background-pj.png")
 player_image_right = load_image("painter-right.png", (Player_Width, Player_Height))
 player_image_left = load_image("painter-left.png", (Player_Width, Player_Height))
+
 player_image_jump_right = load_image("painter-right-jump.png", (Player_Jump_Width, Player_Jump_Height))
 player_image_jump_left = load_image("painter-left-jump.png", (Player_Jump_Width, Player_Jump_Height))
+
 player_image_shoot_right = load_image("painter-right-shoot.png", (Player_Shoot_Width, Player_Height))
 player_image_shoot_left = load_image("painter-left-shoot.png", (Player_Shoot_Width, Player_Height))
 player_image_jump_shoot_left = load_image("painter-left-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
 player_image_jump_shoot_right = load_image("painter-right-jump-shoot.png", (Player_Jump_Shoot_Width, Player_Height))
+
 ground_tile_image = load_image("ground-tile.png", (Tile_Size, Tile_Size))
 grass_tile_image = load_image("grass-tile.png", (Tile_Size, Tile_Size))
 floor_tile_image = load_image("floor-tile.png", (Tile_Size, Tile_Size))
+
 bot_image_left = load_image("bot-left.png", (Bot_Width, Bot_Height))
 bot_image_right = load_image("bot-right.png", (Bot_Width, Bot_Height))
 bot_image = load_image("bot-sprite.png", (Bot_Width, Bot_Height))
+
 paintball_image = load_image("paintball.png", (Player_Paintball_Width, Player_Paintball_Height))
 bullet_image = load_image("bot-bullet.png", (Bullet_Width, Bullet_Height))
+
 double_heart_image = load_image ("double-heart.png", (Double_Heart_Width, Double_Heart_Height))
 big_heart_image = load_image ("big-heart.png", (Big_Heart_Width, Big_Heart_Height))
+
 bot_spike_image = load_image("bot-spike.png", (Tile_Size, Tile_Size))
+
+player_image_walk_right = [load_image(f"painter-right-walk{i}.png", (Player_Walk_Width, Player_Height)) for i in range(4)]
+player_image_walk_left = [load_image(f"painter-left-walk{i}.png", (Player_Walk_Width, Player_Height)) for i in range(4)]
+player_image_walk_right_shoot = [load_image(f"painter-right-walk{i}-shoot.png", (Player_Walk_Shoot_Width, Player_Height)) for i in range(4)]
+player_image_walk_left_shoot = [load_image(f"painter-left-walk{i}-shoot.png", (Player_Walk_Shoot_Width, Player_Height)) for i in range(4)]
 
 pygame.init()
 window = pygame.display.set_mode((Game_Width, Game_Length))
@@ -81,7 +95,7 @@ pygame.display.set_caption("Painter's Journey")
 pygame.display.set_icon(player_image_right)
 clock = pygame.time.Clock()
 pygame.font.init()
-game_font = pygame.font.SysFont("Aerial", 40)
+game_font = pygame.font.SysFont("aerial", 40)
 end_game = False
 
 Invincible_End = pygame.USEREVENT + 0
@@ -114,28 +128,53 @@ class Player(pygame.Rect):
         self.shooting = False
         self.paintballs = []
         self.kills = 0
+        self.walking = False
+        self.current_walk_index = 0
+        self.last_updated_walk_index = pygame.time.get_ticks()
 
     def update_image(self):
-        if self.shooting and self.jumping:
-            if self.direction == "right":
-                self.image = player_image_jump_shoot_right
-            elif self.direction == "left":
-                self.image = player_image_jump_shoot_left
-        elif self.shooting:
-            if self.direction == "right":
-                self.image = player_image_shoot_right
-            elif self.direction == "left":
-                self.image = player_image_shoot_left        
-        elif self.jumping:
-            if self.direction == "right":
-                self.image = player_image_jump_right
-            elif self.direction == "left":
-                self.image = player_image_jump_left
-        else: 
-            if self.direction == "right":
-                self.image = player_image_right
-            elif self.direction == "left":
-                self.image = player_image_left
+        if self.walking and not self.jumping:
+            if self.shooting:
+                if self.direction == "right":
+                    self.image = player_image_walk_right_shoot[self.current_walk_index]
+                elif self.direction == "left":
+                    self.image = player_image_walk_left_shoot[self.current_walk_index]
+
+            else:
+                if self.direction == "right":
+                    self.image = player_image_walk_right[self.current_walk_index]
+                elif self.direction == "left":
+                    self.image = player_image_walk_left[self.current_walk_index]
+            self.update_walking_animation()
+        else:
+            self.current_walk_index = 0
+
+            if self.shooting and self.jumping:
+                if self.direction == "right":
+                    self.image = player_image_jump_shoot_right
+                elif self.direction == "left":
+                    self.image = player_image_jump_shoot_left
+            elif self.shooting:
+                if self.direction == "right":
+                    self.image = player_image_shoot_right
+                elif self.direction == "left":
+                    self.image = player_image_shoot_left        
+            elif self.jumping:
+                if self.direction == "right":
+                    self.image = player_image_jump_right
+                elif self.direction == "left":
+                    self.image = player_image_jump_left
+            else: 
+                if self.direction == "right":
+                    self.image = player_image_right
+                elif self.direction == "left":
+                    self.image = player_image_left
+
+    def update_walking_animation(self):
+        now = pygame.time.get_ticks()
+        if now - self.last_updated_walk_index > 250:
+            self.last_updated_walk_index = now
+            self.current_walk_index = (self.current_walk_index + 1) % len(player_image_walk_right)
 
     def set_invincible(self, milliseconds=750):
         self.invincibility = True
@@ -548,9 +587,15 @@ while True:
          player.velocity_y = Player_Velocity_Y
          player.jumping = True
 
+    if keys[pygame.K_LEFT] or keys[pygame.K_a] or keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+        player.walking = True
+    else:
+        player.walking = False
+
     if (keys[pygame.K_LEFT] or keys[pygame.K_a]) and player.x - Player_Distance >= -13:
         move_player_x(Player_Velocity_X)
         player.direction = "left"
+
     if (keys[pygame.K_RIGHT] or keys[pygame.K_d]) and player.x + Player_Distance + Player_Width <= Game_Width + 14:
         player.direction = "right"
         move_player_x(-Player_Velocity_X)
